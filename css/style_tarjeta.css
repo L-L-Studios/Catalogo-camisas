@@ -4,13 +4,12 @@
 /* Diseño tarjeta camisa*/
 .card-camisa {
   --bg: #fff;
-  --bg-radial: radial-gradient(
-        circle at bottom right,
-        #ffeb99 0%,
-        #fff4c9 8%,   /* pequeño toque amarillo */
-        #ffffff 40%,
-        #ffffff 100%
-    );
+  --bg-radial: radial-gradient(circle at bottom right,
+      #ffeb99 0%,
+      #fff4c9 8%,
+      /* pequeño toque amarillo */
+      #ffffff 40%,
+      #ffffff 100%);
   --title-color: #000;
   --title-color-hover: #000;
   --text-color: #666;
@@ -31,24 +30,48 @@
 .card-camisa::before {
   content: "";
   position: absolute;
-  width: calc(100% - 1rem); /* Ajustado para coincidir con la imagen */
+  width: calc(100% - 1rem);
+  /* Ajustado para coincidir con la imagen */
   height: 42%;
-  bottom: 0.6rem; /* Ajustado para coincidir con la imagen */
-  left: 0.6rem; /* Ajustado para coincidir con la imagen */
+  bottom: 0.6rem;
+  /* Ajustado para coincidir con la imagen */
+  left: 0.6rem;
+  /* Ajustado para coincidir con la imagen */
 
-  background: linear-gradient(
-      to top,
-      rgba(152, 142, 36, 0.178) 0%,   /* más oscuro abajo */
-      rgba(149, 149, 149, 0.1) 40%,  /* medio */
-      rgba(142, 141, 141, 0) 100%   /* se desvanece arriba */
-  );
+  background: linear-gradient(to top,
+      rgba(152, 142, 36, 0.178) 0%,
+      /* más oscuro abajo */
+      rgba(149, 149, 149, 0.1) 40%,
+      /* medio */
+      rgba(142, 141, 141, 0) 100%
+      /* se desvanece arriba */
+    );
 
-  backdrop-filter: blur(1rem);
-  border-radius: 0 0 2rem 2rem; /* Mismo radio que la imagen */
-  mask: linear-gradient(#0000, #000f 80%);
+  /* OPTIMIZACIÓN: el desenfoque (backdrop-filter) en 9 tarjetas a la vez es muy pesado en celulares.
+     En celular/tablet se usa un degradado oscuro (se ve parecido); el desenfoque real solo en PC. */
+  border-radius: 0 0 2rem 2rem;
+  /* Mismo radio que la imagen */
   z-index: 1;
 }
 
+@media (max-width: 1023px),
+(hover: none) {
+  .card-camisa::before {
+    background: linear-gradient(to top,
+        rgba(0, 0, 0, 0.45) 0%,
+        rgba(40, 36, 10, 0.18) 45%,
+        rgba(0, 0, 0, 0) 100%);
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) {
+  .card-camisa::before {
+    backdrop-filter: blur(1rem);
+    -webkit-backdrop-filter: blur(1rem);
+    mask: linear-gradient(#0000, #000f 80%);
+    -webkit-mask: linear-gradient(#0000, #000f 80%);
+  }
+}
 
 /* Asegurar que el degradado solo cubra el área de la imagen */
 .card-camisa .img-card {
@@ -74,7 +97,7 @@
   margin-bottom: 50px;
 }
 
-.carousel-indicators{
+.carousel-indicators {
   margin-bottom: 50px;
 }
 
@@ -110,23 +133,23 @@
   z-index: 10 !important;
 }
 
-.categoria-camisa{
-    position: absolute;
-    top: 1rem;
-    left: 1rem;
-    background-color: #ffffff4f;
-    background-image: radial-gradient(at 85% 51%, hsla(60,60%,61%,1) 0px, transparent 50%),
-        radial-gradient(at 74% 68%, #cb2d2dea 0px, transparent 50%),
-        radial-gradient(at 64% 79%, #cb2d2da0 0px, transparent 50%),
-        radial-gradient(at 75% 16%, #ffe10090 0px, transparent 50%),
-        radial-gradient(at 90% 65%, hsla(153,70%,64%,1) 0px, transparent 50%),
-        radial-gradient(at 91% 83%, #ffe100b9 0px, transparent 50%),
-        radial-gradient(at 72% 91%, #cb2d2d9a 0px, transparent 50%);
-    padding: 0.25rem 0.75rem;
-    border-radius: 1rem;
-    font-size: 0.85rem;
-    color: var(--title-color-hover);
-    z-index: 2;
+.categoria-camisa {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  background-color: #ffffff4f;
+  background-image: radial-gradient(at 85% 51%, hsla(60, 60%, 61%, 1) 0px, transparent 50%),
+    radial-gradient(at 74% 68%, #cb2d2dea 0px, transparent 50%),
+    radial-gradient(at 64% 79%, #cb2d2da0 0px, transparent 50%),
+    radial-gradient(at 75% 16%, #ffe10090 0px, transparent 50%),
+    radial-gradient(at 90% 65%, hsla(153, 70%, 64%, 1) 0px, transparent 50%),
+    radial-gradient(at 91% 83%, #ffe100b9 0px, transparent 50%),
+    radial-gradient(at 72% 91%, #cb2d2d9a 0px, transparent 50%);
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  font-size: 0.85rem;
+  color: var(--title-color-hover);
+  z-index: 2;
 }
 
 /* Sección inferior */
@@ -149,26 +172,26 @@
 
 /* TAG */
 .card-camisa .tag {
-    align-self: center;
-    color: var(--title-color-hover);
+  align-self: center;
+  color: var(--title-color-hover);
 }
 
 .tallas-camisa {
-    display: flex;
-    gap: 0.4rem;
-    width: 100%;
-    margin-bottom: 0px;
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+  margin-bottom: 0px;
 }
 
-.lbl-color-elg{
-    margin-top: 5px;
-    font-size: 0.85rem;
-    color: #414141;
+.lbl-color-elg {
+  margin-top: 5px;
+  font-size: 0.85rem;
+  color: #414141;
 }
 
-.img-color-camisa{
-    width: 40px;
-    height: 40px;   
+.img-color-camisa {
+  width: 40px;
+  height: 40px;
 }
 
 
@@ -176,13 +199,13 @@
   RESPONSIVIDAD 
 ------------------------------------------------- */
 @media screen and (max-width: 430px) {
-  .card-camisa{  
+  .card-camisa {
     width: 18rem;
     height: 28rem;
     margin: 0 !important;
   }
 
-  .img-card{
+  .img-card {
     width: 100%;
     height: 100% !important;
   }
@@ -191,7 +214,7 @@
     font-size: 14px;
     padding: 3px 6px;
   }
-  
+
   /* Ajustar degradado para móvil */
   .card-camisa::before {
     width: calc(100% - 1rem);
@@ -202,13 +225,13 @@
 }
 
 @media screen and (max-width: 380px) {
-  .card-camisa{  
+  .card-camisa {
     width: 16.5rem;
     height: 23.5rem;
     margin: 0 !important;
   }
 
-  .img-card{
+  .img-card {
     width: 100%;
     height: 100% !important;
   }
@@ -222,13 +245,13 @@
 }
 
 @media screen and (max-width: 360px) {
-  .card-camisa{  
+  .card-camisa {
     width: 15rem;
     height: 23.5rem;
     margin: 0 !important;
   }
 
-  .img-card{
+  .img-card {
     width: 100%;
     height: 100% !important;
   }
@@ -242,13 +265,13 @@
 }
 
 @media screen and (max-width: 340px) {
-  .card-camisa{  
+  .card-camisa {
     width: 14rem;
     height: 20.5rem;
     margin: 0 !important;
   }
 
-  .img-card{
+  .img-card {
     width: 100%;
     height: 100% !important;
   }
@@ -262,13 +285,13 @@
 }
 
 @media screen and (max-width: 320px) {
-  .card-camisa{  
+  .card-camisa {
     width: 13rem;
     height: 19.5rem;
     margin: 0 !important;
   }
 
-  .img-card{
+  .img-card {
     width: 100%;
     height: 100% !important;
   }
@@ -282,8 +305,8 @@
 }
 
 @media screen and (min-width: 900) {
-    .lbl-nombre-camisa{
-      margin-top: 8rem !important;
+  .lbl-nombre-camisa {
+    margin-top: 8rem !important;
   }
 }
 
@@ -304,18 +327,22 @@
   width: auto !important;
   display: flex !important;
   justify-content: center !important;
-  gap: 4px !important; /* Reducido el espacio entre indicadores */
+  gap: 4px !important;
+  /* Reducido el espacio entre indicadores */
 }
 
 /* Cada indicador - MÁS CORTOS PARA MÓVIL */
 .carousel-indicators [data-bs-target] {
-  width: 25px !important; /* REDUCIDO de 40px a 25px */
-  height: 3px !important; /* REDUCIDO de 4px a 3px */
+  width: 25px !important;
+  /* REDUCIDO de 40px a 25px */
+  height: 3px !important;
+  /* REDUCIDO de 4px a 3px */
   margin: 0 !important;
   padding: 0 !important;
   background-color: rgba(255, 255, 255, 0.5) !important;
   border: none !important;
-  border-radius: 1px !important; /* REDUCIDO */
+  border-radius: 1px !important;
+  /* REDUCIDO */
   opacity: 1 !important;
   transition: all 0.3s ease !important;
 }
@@ -323,7 +350,8 @@
 /* Indicador activo */
 .carousel-indicators [data-bs-target].active {
   background-color: white !important;
-  transform: scaleX(1.1) !important; /* REDUCIDO el efecto de escala */
+  transform: scaleX(1.1) !important;
+  /* REDUCIDO el efecto de escala */
 }
 
 /* Ajustes específicos para tarjetas */
@@ -344,13 +372,17 @@
   }
 
   .carousel-indicators {
-    bottom: 8px !important; /* Subir un poco más */
-    gap: 3px !important; /* Menos espacio entre indicadores */
+    bottom: 8px !important;
+    /* Subir un poco más */
+    gap: 3px !important;
+    /* Menos espacio entre indicadores */
   }
-  
+
   .carousel-indicators [data-bs-target] {
-    width: 20px !important; /* AÚN MÁS CORTOS en móvil */
-    height: 2.5px !important; /* Más delgados */
+    width: 20px !important;
+    /* AÚN MÁS CORTOS en móvil */
+    height: 2.5px !important;
+    /* Más delgados */
   }
 }
 
@@ -360,9 +392,10 @@
     bottom: 6px !important;
     gap: 2px !important;
   }
-  
+
   .carousel-indicators [data-bs-target] {
-    width: 18px !important; /* Muy cortos para pantallas pequeñas */
+    width: 18px !important;
+    /* Muy cortos para pantallas pequeñas */
     height: 2px !important;
   }
 }
@@ -370,11 +403,13 @@
 /* Específico para página de producto en móvil */
 @media (max-width: 991px) {
   .card-producto .carousel-indicators {
-    bottom: 12px !important; /* Buen balance para producto */
+    bottom: 12px !important;
+    /* Buen balance para producto */
   }
-  
+
   .card-producto .carousel-indicators [data-bs-target] {
-    width: 22px !important; /* Tamaño óptimo para producto */
+    width: 22px !important;
+    /* Tamaño óptimo para producto */
     height: 2.5px !important;
   }
 

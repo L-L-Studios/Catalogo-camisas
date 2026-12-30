@@ -1,283 +1,153 @@
-// carrito-sidebar.js - VERSIÓN COMPLETA Y CORREGIDA (CONTADORES GLOBALES)
-console.log('🛒 carrito-sidebar.js cargado');
-
+// carrito-sidebar.js — Carrito lateral (máx. 10 camisas en total)
 (function () {
-  const sidebar = document.getElementById('carritoSidebar');
-  const overlay = document.getElementById('carritoOverlay');
-  const btnCerrar = document.getElementById('cerrarCarrito');
-  const btnCarrito = document.querySelector('.btn-carrito');
-  const btnPedido = document.querySelector('.popup-carrito');
-  const btnPedidoCarrito = document.getElementById('btnPedidoCarrito');
-
+  const sidebar = document.getElementById("carritoSidebar");
+  const overlay = document.getElementById("carritoOverlay");
   if (!sidebar || !overlay) return;
 
   const KEY = "camisas_seleccionadas";
-  const MAX_CAMISAS_TOTALES = 10;
+  const MAX = window.VRX_CONFIG?.maxCamisasPedido || 10;
 
-  /* =========================
-     UTILIDADES
-  ========================= */
-
-  // Función para obtener datos del carrito
-  const getCarrito = () => {
-    return JSON.parse(localStorage.getItem(KEY)) || [];
-  };
-
-  // Función para guardar en carrito
-  const saveCarrito = (carrito) => {
-    localStorage.setItem(KEY, JSON.stringify(carrito));
+  const getCarrito = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (_) { return []; } };
+  const saveCarrito = c => {
+    localStorage.setItem(KEY, JSON.stringify(c));
     window.dispatchEvent(new CustomEvent("camisas:update"));
   };
+  const totalCamisas = c => c.reduce((t, i) => t + (Number(i.cantidad) || 1), 0);
 
-  // Función para calcular camisas totales (considerando cantidad)
-  const calcularTotalCamisas = (carrito) => {
-    return carrito.reduce((total, item) => total + (item.cantidad || 1), 0);
-  };
-
-  // Función para contador global
-  function actualizarContadores(total) {
-    document.querySelectorAll('.contador').forEach(contador => {
-      contador.textContent = total;
-    });
+  function actualizarContadores(n) {
+    document.querySelectorAll(".contador").forEach(el => { el.textContent = n; });
   }
 
-  /* =========================
-     ABRIR / CERRAR CARRITO
-  ========================= */
-
+  /* ---------- ABRIR / CERRAR ---------- */
   window.toggleCarrito = function (show) {
-    if (show === undefined) {
-      show = !sidebar.classList.contains('active');
-    }
-
-    if (show) {
-      sidebar.classList.add('active');
-      overlay.classList.add('active');
-      document.body.style.overflow = 'hidden';
-      actualizarVistaCarrito();
-    } else {
-      sidebar.classList.remove('active');
-      overlay.classList.remove('active');
-      document.body.style.overflow = '';
-    }
+    if (show === undefined) show = !sidebar.classList.contains("active");
+    sidebar.classList.toggle("active", show);
+    overlay.classList.toggle("active", show);
+    document.body.style.overflow = show ? "hidden" : "";
+    if (show) actualizarVista();
   };
 
-  /* =========================
-     VERIFICAR LÍMITE
-  ========================= */
-  // Función para verificar límite de 10 camisas totales
   window.verificarLimiteCarrito = function (producto) {
-    const carrito = getCarrito();
-    const camisasActuales = calcularTotalCamisas(carrito);
-    const cantidadProducto = producto.cantidad || 1;
-
-    return (camisasActuales + cantidadProducto) > MAX_CAMISAS_TOTALES;
+    return totalCamisas(getCarrito()) + (Number(producto.cantidad) || 1) > MAX;
   };
 
-  /* =========================
-     AGREGAR AL CARRITO
-  ========================= */
-  // Función para agregar camisa (con verificación de duplicados y límite)
+  /* ---------- AGREGAR ---------- */
   window.agregarAlCarrito = function (producto) {
     const carrito = getCarrito();
-    const camisasActuales = calcularTotalCamisas(carrito);
-    const cantidadProducto = producto.cantidad || 1;
+    const cant = Number(producto.cantidad) || 1;
 
-    //1-verificar limite total de camisas
-    if ((camisasActuales + cantidadProducto) > MAX_CAMISAS_TOTALES) {
-      Swal.fire({
-        icon: 'warning',
-        title: 'Límite alcanzado',
-        text: `Máximo ${MAX_CAMISAS_TOTALES} camisas por pedido.`,
-        timer: 3000,
-        customClass: { popup: 'swal2-popup' }
-      });
+    if (totalCamisas(carrito) + cant > MAX) {
+      Swal.fire({ icon: "warning", title: "Límite alcanzado", text: `Máximo ${MAX} camisas por pedido.`, timer: 3000 });
       return false;
     }
 
-    //2-verificar si ya existe : por id, talla y color
-    const existe = carrito.some(item =>
-      item.id === producto.id &&
-      item.talla === producto.talla &&
-      item.color === producto.color
-    );
-
+    const existe = carrito.some(i =>
+      String(i.id) === String(producto.id) && i.talla === producto.talla && i.color === producto.color);
     if (existe) {
-      Swal.fire({
-        icon: 'info',
-        title: 'Ya está en el pedido',
-        text: 'Esta camisa ya está en tu carrito de pedido',
-        timer: 1500,
-        customClass: { popup: 'swal2-popup' }
-      });
+      Swal.fire({ icon: "info", title: "Ya está en el pedido", text: "Esta camisa ya está en tu carrito de pedido", timer: 1500 });
       return false;
     }
 
-    //3-agregar al carrito
     carrito.push(producto);
     saveCarrito(carrito);
-
-    //4-actualizar vista del carrito si esta abierto
-    if (sidebar.classList.contains('active')) {
-      actualizarVistaCarrito();
-    }
-
-    //mostrar notificacion
-    const nuevoTotal = calcularTotalCamisas(carrito);
+    if (sidebar.classList.contains("active")) actualizarVista();
 
     Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: 'Camisa agregada',
-      text: `(${nuevoTotal}/${MAX_CAMISAS_TOTALES} camisas totales)`,
-      showConfirmButton: false,
-      timer: 1500,
-      customClass: { popup: 'swal2-popup' }
+      toast: true, position: "top-end", icon: "success",
+      title: "Camisa agregada",
+      text: `(${totalCamisas(carrito)}/${MAX} camisas totales)`,
+      showConfirmButton: false, timer: 1500
     });
-
     return true;
   };
 
-  /* =========================
-     ELIMINAR
-  ========================= */
-
-  // Función para eliminar del carrito
-  window.eliminarDelCarrito = function(index) {
+  /* ---------- ELIMINAR ---------- */
+  window.eliminarDelCarrito = function (index) {
     const carrito = getCarrito();
-    
-    if (index >= 0 && index < carrito.length) {
-      Swal.fire({
-        title: '¿Eliminar del pedido?',
-        text: `¿Quieres eliminar "${carrito[index].nombre}"?`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#CB2D2D',
-        cancelButtonColor: '#6c757d',
-        confirmButtonText: 'Sí, eliminar',
-        cancelButtonText: 'Cancelar',
-        customClass: { popup: 'swal2-popup' }
-      }).then((result) => {
-        if (result.isConfirmed) {
-          carrito.splice(index, 1);
-          saveCarrito(carrito);
-          actualizarVistaCarrito();
-          
-          Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: 'success',
-            title: 'Eliminado del pedido',
-            showConfirmButton: false,
-            timer: 1500,
-            customClass: { popup: 'swal-toast-avenir' }
-          });
-        }
-      });
-    }
+    if (index < 0 || index >= carrito.length) return;
+
+    Swal.fire({
+      title: "¿Eliminar del pedido?",
+      text: `¿Quieres eliminar "${carrito[index].nombre}"?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#CB2D2D",
+      cancelButtonColor: "#6c757d",
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar"
+    }).then(r => {
+      if (!r.isConfirmed) return;
+      carrito.splice(index, 1);
+      saveCarrito(carrito);
+      actualizarVista();
+      Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Eliminado del pedido", showConfirmButton: false, timer: 1500 });
+    });
   };
 
-  /* =========================
-     VISTA DEL CARRITO
-  ========================= */
-
-  function actualizarVistaCarrito() {
-    const listaCarrito = document.getElementById('listaCarrito');
-    const totalCarrito = document.getElementById('totalCarrito');
-
-    if (!listaCarrito) return;
+  /* ---------- VISTA ---------- */
+  function actualizarVista() {
+    const lista = document.getElementById("listaCarrito");
+    const totalEl = document.getElementById("totalCarrito");
+    if (!lista) return;
 
     const carrito = getCarrito();
-    const totalCamisas = calcularTotalCamisas(carrito);
+    const n = totalCamisas(carrito);
+    actualizarContadores(n);
 
-    actualizarContadores(totalCamisas);
-
-    if (carrito.length === 0) {
-      listaCarrito.innerHTML = `
+    if (!carrito.length) {
+      lista.innerHTML = `
         <div class="carrito-vacio">
-          <i class="ph ph-shopping-cart-simple" style="font-size: 48px; opacity: 0.3;"></i>
+          <i class="ph ph-shopping-cart-simple" style="font-size:48px;opacity:.3"></i>
           <p>No hay camisas en el carrito de pedido</p>
-        </div>
-      `;
-      if (totalCarrito) totalCarrito.textContent = '0.00';
+        </div>`;
+      if (totalEl) totalEl.textContent = "0.00";
       return;
     }
 
-    //calcular total monetario
-    let totalMonetario = 0;
-    let html = '';
-
-    carrito.forEach((item, index) => {
-      const subtotal = (item.precio || 0) * (item.cantidad || 1);
-      totalMonetario += subtotal;
-
-      //mostrar nota del costo extra si existe
-       const costoExtraHtml = item.costo_extra ? 
-      `<div class="carrito-item-costo-extra">
-        <small><strong>Extra:</strong> ${item.costo_extra}</small>
-       </div>` : '';
-
-      html += `
+    let total = 0;
+    const items = carrito.map((item, i) => {
+      const sub = (Number(item.precio) || 0) * (Number(item.cantidad) || 1);
+      total += sub;
+      return `
         <div class="carrito-item">
-          <img src="${item.imagen || 'images/color.png'}" 
-               alt="${item.nombre}"
-               onerror="this.src='images/color.png'">
+          <img src="${cldImg(item.imagen, 128)}" alt="${escapeHTML(item.nombre)}" width="64" height="64"
+               loading="lazy" onerror="this.onerror=null;this.src='images/color.png'">
           <div class="carrito-item-info">
-            <div class="carrito-item-titulo">${item.nombre}</div>
+            <div class="carrito-item-titulo">${escapeHTML(item.nombre)}</div>
             <div class="carrito-item-desc">
-              Talla: ${item.talla || 'No especificada'} | 
-              Color: ${item.color || 'No especificado'}
+              Talla: ${escapeHTML(item.talla || "No especificada")} |
+              Color: ${escapeHTML(item.color || "No especificado")}
             </div>
-            <div class="carrito-item-cantidad">
-              Cantidad: ${item.cantidad || 1}
-            </div>
-            ${costoExtraHtml}
-            <div class="carrito-item-subtotal">$${subtotal.toFixed(2)}</div>
+            <div class="carrito-item-cantidad">Cantidad: ${Number(item.cantidad) || 1}</div>
+            ${item.costo_extra ? `<div class="carrito-item-costo-extra"><small><strong>Extra:</strong> ${escapeHTML(item.costo_extra)}</small></div>` : ""}
+            <div class="carrito-item-subtotal">$${formatoPrecio(sub)}</div>
           </div>
-          <button class="carrito-item-eliminar" onclick="eliminarDelCarrito(${index})">
-            &times;
-          </button>
-        </div>
-      `;
-    });
+          <button class="carrito-item-eliminar" data-index="${i}" aria-label="Eliminar">&times;</button>
+        </div>`;
+    }).join("");
 
-    listaCarrito.innerHTML = html;
-    // Mostrar contador de camisas totales
-    const contadorInfo = document.createElement('div');
-    contadorInfo.className = 'carrito-contador-info';
-    contadorInfo.innerHTML = `<small>Total de camisas: ${totalCamisas}/${MAX_CAMISAS_TOTALES}</small>`;
-    listaCarrito.insertBefore(contadorInfo, listaCarrito.firstChild);
-
-    if (totalCarrito) {
-      totalCarrito.textContent = totalMonetario.toFixed(2);
-    }
+    lista.innerHTML = `<div class="carrito-contador-info"><small>Total de camisas: ${n}/${MAX}</small></div>` + items;
+    if (totalEl) totalEl.textContent = formatoPrecio(total);
   }
 
-  /* =========================
-     EVENTOS
-  ========================= */
-
-  if (btnCarrito) btnCarrito.addEventListener('click', () => toggleCarrito(true));
-  if (btnPedido) btnPedido.addEventListener('click', () => toggleCarrito(true));
-  if (btnCerrar) btnCerrar.addEventListener('click', () => toggleCarrito(false));
-  if (overlay) overlay.addEventListener('click', () => toggleCarrito(false));
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sidebar.classList.contains('active')) {
-      toggleCarrito(false);
-    }
+  /* ---------- EVENTOS ---------- */
+  document.getElementById("listaCarrito")?.addEventListener("click", e => {
+    const btn = e.target.closest(".carrito-item-eliminar");
+    if (btn) window.eliminarDelCarrito(Number(btn.dataset.index));
   });
 
-  window.addEventListener('camisas:update', () => {
-    const carrito = getCarrito();
-    actualizarContadores(calcularTotalCamisas(carrito));
+  document.querySelectorAll(".btn-carrito, .popup-carrito, .btn-carrito-producto")
+    .forEach(b => b.addEventListener("click", () => window.toggleCarrito(true)));
+  document.getElementById("cerrarCarrito")?.addEventListener("click", () => window.toggleCarrito(false));
+  overlay.addEventListener("click", () => window.toggleCarrito(false));
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && sidebar.classList.contains("active")) window.toggleCarrito(false);
   });
 
-  // Inicializar
-  actualizarVistaCarrito();
+  window.addEventListener("camisas:update", () => {
+    actualizarContadores(totalCamisas(getCarrito()));
+    if (sidebar.classList.contains("active")) actualizarVista();
+  });
 
-  console.log('✅ carrito-sidebar.js configurado para 10 camisas');
+  actualizarVista();
 })();
-
-

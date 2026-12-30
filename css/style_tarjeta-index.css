@@ -1,480 +1,222 @@
-/* =========================================
-   TARJETA PARA INDEX/CATÁLOGO (RESPONSIVA)
-========================================= */
+/* Tarjetas del catálogo: reemplaza reglas anteriores */
+.grid-catalogo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 21rem));
+  justify-content: center;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  width: 100%;
+  padding: .5rem 1rem 1rem;
+}
 
-/* EL LINK NO CREA ÁREA EXTRA */
 .link-card {
   display: block;
-  width: fit-content;
-  height: fit-content;
-  margin: 0 auto;
-  padding: 0;
+  width: 100%;
+  max-width: 22rem;
+  justify-self: center;
   text-decoration: none;
+  animation: aparecer .45s ease-out both;
 }
 
-/* TARJETA BASE */
+.link-card:nth-child(2) {
+  animation-delay: .06s;
+}
+
+.link-card:nth-child(3) {
+  animation-delay: .12s;
+}
+
+.link-card:nth-child(n+4) {
+  animation-delay: .18s;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
 .card-index {
-  height: 32rem !important;
-  width: 22rem;
-  overflow: hidden !important;
-  cursor: pointer;
-  margin: 0 auto;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 1.75rem;
+  border: 2px solid rgba(255, 255, 255, .7);
+  background: #ddd;
+  font-family: 'Avenir', sans-serif;
+  transition: transform .3s ease, box-shadow .3s ease, border-color .3s ease;
 }
 
-/* SIN EL HOVER DEL BASE */
-.card-index:hover,
-.card-index:focus-within {
-  height: 31rem !important;
-  margin-bottom: 0 !important;
-}
-
-/* ANULAR CUALQUIER CAMBIO DE TAMAÑO */
-.card-index:hover *,
-.card-index:focus-within * {
-  translate: 0 0 !important;
-  opacity: 1 !important;
-}
-
-/* overlay fijo */
-.card-index::before {
-  translate: 0 0 !important;
-}
-
-/* imagen fija */
 .card-index .img-card {
-  aspect-ratio: 2 / 3 !important;
-  object-position: 50% 5% !important;
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform .45s ease;
 }
 
-/* ocultar cosas que no van */
-.card-index .lbl-descripcion,
-.card-index .tallas-camisa,
-.card-index .color,
-.card-index .lbl-color-elg,
-.card-index .lbl-tallas {
-  display: none !important;
+/* sombra inferior para leer el título */
+.card-index::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .72));
+  pointer-events: none;
 }
 
-/* texto sobre la imagen */
 .card-index .section-camisa {
   position: absolute;
-  bottom: 1.2rem;
-  left: 1.2rem;
-  right: 1.2rem;
-  z-index: 5;
-  pointer-events: none;
-  margin: 0 !important;
+  inset: auto 1rem 1rem;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .75rem;
 }
 
-/* titulo */
 .card-index .lbl-nombre-camisa {
-  translate: 0 0 !important;
-  opacity: 1 !important;
-  color: #fff !important;
-  margin: 0 0 0.5rem 0 !important;
-  font-size: 1.3rem;
-  font-weight: bold;
+  min-width: 0;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.05rem, 4.5vw, 1.3rem);
+  font-weight: 700;
   line-height: 1.2;
-  position: absolute;
-  bottom: 0.10rem;
-  left: 0.50rem;
-  right: 3rem; /*dejar espacio para precio de la derecha*/
-  z-index: 5;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  white-space: nowrap;
 }
 
-/* precio */
 .card-index .price-camisa {
-  translate: 0 0 !important;
-  opacity: 1 !important;
+  flex-shrink: 0;
+  margin: 0;
+  padding: .4rem .8rem;
+  border-radius: 2rem;
+  background: linear-gradient(135deg, #f83b16, #CB2D2D);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.card-index .categoria-camisa {
   position: absolute;
-  right: 0.10rem !important;
-  bottom: 0 !important;
-  color: #fff !important;
-  background: linear-gradient(135deg, #f83b16, #CB2D2D) !important;
-  padding: 5px 10px !important;
-  border-radius: 1.25rem !important;
-  font-size: 20px !important;
-  font-weight: 600 !important;
-  margin: 0 !important;
+  top: 1rem;
+  left: 1rem;
+  z-index: 2;
+  max-width: 65%;
+  padding: .25rem .8rem;
+  border-radius: 1rem;
+  background: linear-gradient(120deg, #fffc, #ffe100cc 55%, #cb2d2dcc);
+  color: #000;
+  font-size: .85rem;
 }
 
-/* SOLO LA TARJETA CAPTURA EL CLICK */
-.card-index {
-  pointer-events: auto;
-}
-
-/* =========================================
-   EFECTOS HOVER MEJORADOS
-========================================= */
-
-.card-index {
-  transition: all 0.3s ease;
-}
-
-.card-index {
-  border: 2px solid transparent;
-  transition: border 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
-}
-
-/* tarjeta seleccionada por bookmark */
-.card-index.card-selected {
-  border: 2px solid #FFE100;
-  box-shadow: 0 0 0 2px rgba(255, 228, 21, 0.3),
-              0 15px 30px rgba(151, 111, 31, 0.35);
-}
-
-
-.card-index:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3);
-}
-
-.card-index .img-card {
-  transition: transform 0.5s ease;
-}
-
-.card-index:hover .img-card ,
-.card-index::before{
-  transform: scale(1.05);
-}
-
-
-/*BOOKMARK/ELEGIR TARJETA ICONO CAMISA*/
+/* Ícono de camisa: visible y fácil de tocar */
 .ui-bookmark {
-  --icon-size: 24px;
-  --icon-secondary-color: rgb(255, 255, 255);
-  --icon-hover-color: rgb(109, 108, 108);
-  --icon-primary-color: #fff890;
-  --icon-circle-border: 1px solid var(--icon-primary-color);
-  --icon-circle-size: 35px;
-  --icon-anmt-duration: 0.3s;
-    position: absolute;
-  top: 1.10rem;
-  right: 1.25rem;
-  z-index: 40;
+  position: absolute;
+  top: .7rem;
+  right: .7rem;
+  z-index: 3;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .35);
+  cursor: pointer;
 }
 
 .ui-bookmark input {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
   display: none;
 }
 
 .ui-bookmark .bookmark {
-  width: var(--icon-size);
-  height: auto;
-  fill: var(--icon-secondary-color);
-  cursor: pointer;
-  -webkit-transition: 0.2s;
-  -o-transition: 0.2s;
-  transition: 0.2s;
-  display: -webkit-box;
-  display: -ms-flexbox;
   display: flex;
-  -webkit-box-pack: center;
-  -ms-flex-pack: center;
-  justify-content: center;
-  -webkit-box-align: center;
-  -ms-flex-align: center;
-  align-items: center;
-  position: relative;
-  -webkit-transform-origin: top;
-  -ms-transform-origin: top;
-  transform-origin: top;
 }
 
-.bookmark::after {
-  content: "";
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  -webkit-box-shadow: 0 30px 0 -4px var(--icon-primary-color),
-    30px 0 0 -4px var(--icon-primary-color),
-    0 -30px 0 -4px var(--icon-primary-color),
-    -30px 0 0 -4px var(--icon-primary-color),
-    -22px 22px 0 -4px var(--icon-primary-color),
-    -22px -22px 0 -4px var(--icon-primary-color),
-    22px -22px 0 -4px var(--icon-primary-color),
-    22px 22px 0 -4px var(--icon-primary-color);
-  box-shadow: 0 30px 0 -4px var(--icon-primary-color),
-    30px 0 0 -4px var(--icon-primary-color),
-    0 -30px 0 -4px var(--icon-primary-color),
-    -30px 0 0 -4px var(--icon-primary-color),
-    -22px 22px 0 -4px var(--icon-primary-color),
-    -22px -22px 0 -4px var(--icon-primary-color),
-    22px -22px 0 -4px var(--icon-primary-color),
-    22px 22px 0 -4px var(--icon-primary-color);
-  border-radius: 50%;
-  -webkit-transform: scale(0);
-  -ms-transform: scale(0);
-  transform: scale(0);
+.ui-bookmark svg {
+  width: 23px;
+  height: 23px;
+  fill: #fff;
+  transition: fill .2s;
 }
 
-.bookmark::before {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  border: var(--icon-circle-border);
-  opacity: 0;
+.ui-bookmark input:checked+.bookmark {
+  animation: pop .35s ease;
 }
 
-/* TOOLTIP BOOKMARK */
-/*tooltip*/
-.ui-bookmark::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: -40px;
-  right: 50%;
-  transform: translateX(50%);
-  background: rgba(0, 0, 0, 0.85);
-  color: #fff;
-  font-size: 13.5px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+.ui-bookmark input:checked+.bookmark svg {
+  fill: #FFE100;
 }
 
-.ui-bookmark:hover::after {
-  opacity: 1;
-  transform: translateX(50%) translateY(-2px);
-}
-
-
-/* actions */
-
-.ui-bookmark:hover .bookmark {
-  fill: var(--icon-hover-color);
-}
-
-.ui-bookmark input:checked + .bookmark::after {
-  -webkit-animation: circles var(--icon-anmt-duration)
-    cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  animation: circles var(--icon-anmt-duration)
-    cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  -webkit-animation-delay: var(--icon-anmt-duration);
-  animation-delay: var(--icon-anmt-duration);
-}
-
-.ui-bookmark input:checked + .bookmark {
-  fill: var(--icon-primary-color);
-  -webkit-animation: bookmark var(--icon-anmt-duration) forwards;
-  animation: bookmark var(--icon-anmt-duration) forwards;
-  -webkit-transition-delay: 0.3s;
-  -o-transition-delay: 0.3s;
-  transition-delay: 0.3s;
-}
-
-.ui-bookmark input:checked + .bookmark::before {
-  -webkit-animation: circle var(--icon-anmt-duration)
-    cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  animation: circle var(--icon-anmt-duration)
-    cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  -webkit-animation-delay: var(--icon-anmt-duration);
-  animation-delay: var(--icon-anmt-duration);
-}
-
-@-webkit-keyframes bookmark {
+@keyframes pop {
   50% {
-    -webkit-transform: scaleY(0.6);
-    transform: scaleY(0.6);
-  }
-
-  100% {
-    -webkit-transform: scaleY(1);
-    transform: scaleY(1);
+    transform: scale(1.35);
   }
 }
 
-@keyframes bookmark {
-  50% {
-    -webkit-transform: scaleY(0.6);
-    transform: scaleY(0.6);
-  }
-
-  100% {
-    -webkit-transform: scaleY(1);
-    transform: scaleY(1);
-  }
+.card-index.card-selected {
+  border-color: #FFE100;
+  box-shadow: 0 0 0 3px rgba(255, 225, 0, .3);
 }
 
-@-webkit-keyframes circle {
-  from {
-    width: 0;
-    height: 0;
+/* Efectos solo con mouse */
+@media (hover: hover) {
+  .card-index:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 16px 30px rgba(0, 0, 0, .4);
+  }
+
+  .card-index:hover .img-card {
+    transform: scale(1.04);
+  }
+
+  .ui-bookmark::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    /* se abre hacia adentro, ya no se corta */
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .85);
+    color: #fff;
+    font-size: .8rem;
+    white-space: nowrap;
     opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
   }
 
-  90% {
-    width: var(--icon-circle-size);
-    height: var(--icon-circle-size);
+  .ui-bookmark:hover::after {
     opacity: 1;
   }
+}
 
-  to {
-    opacity: 0;
+/* Celular: sin efectos pesados, para un scroll fluido */
+@media (max-width: 768px),
+(hover: none) {
+  .catalogo::before {
+    animation: none;
+    will-change: auto;
+  }
+
+  #navbar {
+    backdrop-filter: none !important;
+    background: rgba(35, 10, 10, .92) !important;
+  }
+
+  #navbar.scrolled {
+    background: rgba(246, 255, 254, .96) !important;
   }
 }
 
-@keyframes circle {
-  from {
-    width: 0;
-    height: 0;
-    opacity: 0;
-  }
+@media (prefers-reduced-motion: reduce) {
 
-  90% {
-    width: var(--icon-circle-size);
-    height: var(--icon-circle-size);
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
+  .link-card,
+  .ui-bookmark .bookmark {
+    animation: none !important;
   }
 }
-
-@-webkit-keyframes circles {
-  from {
-    -webkit-transform: scale(0);
-    transform: scale(0);
-  }
-
-  40% {
-    opacity: 1;
-  }
-
-  to {
-    -webkit-transform: scale(0.8);
-    transform: scale(0.8);
-    opacity: 0;
-  }
-}
-
-@keyframes circles {
-  from {
-    -webkit-transform: scale(0);
-    transform: scale(0);
-  }
-
-  40% {
-    opacity: 1;
-  }
-
-  to {
-    -webkit-transform: scale(0.8);
-    transform: scale(0.8);
-    opacity: 0;
-  }
-}
-
-
-
-/* =========================================
-   RESPONSIVIDAD - MÓVIL GLOBAL
-========================================= */
-@media (min-width: 240px) and (max-width: 500px) {
-  .card-index {
-    width: 100% !important;
-    overflow: hidden !important;
-    margin: 0;
-  }
-
-  .card-index .lbl-nombre-camisa {
-    font-size: clamp(1.3rem, 4vw, 2.2rem);
-    right: 5rem;
-  }
-  
-  .card-index .price-camisa {
-    font-size: clamp(1.4rem, 5vw, 2.2rem);
-
-  }
-}
-
-
-@media (min-width: 501px) and (max-width: 770px) {
-  .card-index {
-    width: 100% !important;
-    overflow: hidden !important;
-    margin: 0;
-  }
-
-  .section-cat {
-    grid-template-columns: 1fr;
-    gap: 20px;
-    justify-items: center;
-  }
-
-}
-
-
-
-
-/* =========================================
-   AJUSTES PARA EL GRID DEL CATÁLOGO
-========================================= */
-
-/* Contenedor de secciones */
-.section-cat {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 30px;
-  width: 100%;
-}
-
-
-/* =========================================
-   RESPONSIVIDAD - TABLET (769px - 991px)
-========================================= */
-
-
-/* Para pantallas medianas, 2 columnas */
-@media (min-width: 700px) and (max-width: 1024px) {
-  .section-cat {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 25px;
-  }
-}
-
-/* =========================================
-   RESPONSIVIDAD - DESKTOP MEDIANO
-========================================= */
-@media (min-width: 992px) and (max-width: 1199px) {
-  .card-index {
-    width: 100%;
-    height: 31rem !important;
-  }
-    
-  .card-index .lbl-nombre-camisa {
-    right: 5.50rem;
-  }
-}
-
-/* =========================================
-   RESPONSIVIDAD - DESKTOP GRANDE (≥1200px)
-========================================= */
-@media (min-width: 1200px) {
-  .card-index {
-    width: 100%;
-    height: 31.5rem !important;
-  }
-}
-
-
-
-/* Para pantallas grandes, 3 columnas */
-@media (min-width: 1025px) {
-  .section-cat {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 30px;
-  }
-}
-

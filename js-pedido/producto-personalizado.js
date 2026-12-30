@@ -1,653 +1,255 @@
 /* =====================================================
-   producto-personalizado.js 
-   - Envía pedidos con imágenes a Supabase
-   - Validaciones mejoradas
-   - Límite de 1 pedido por correo cada 24 horas
-   - Selección de tallas
+   producto-personalizado.js — Pedidos personalizados con Firebase + Cloudinary
+   - Imagen de referencia en Cloudinary (el enlace ya no vence)
+   - Límite de 1 pedido por correo cada 24 horas (obligatorio por las reglas de Firestore)
+   - Horas guardadas por el servidor (sin desfases)
 ===================================================== */
-
-document.addEventListener('DOMContentLoaded', function() {
-  // Elementos del formulario
+document.addEventListener("DOMContentLoaded", function () {
   const form = document.getElementById("contactForm");
   if (!form) return;
 
   const nameInput = form.querySelector('input[name="name"]');
   const emailInput = form.querySelector('input[name="email"]');
   const messageInput = form.querySelector('textarea[name="message"]');
+  const honeypot = form.querySelector('input[name="_gotcha"]');
   const btnEnviar = document.getElementById("btn-enviar");
   const inputImg = document.getElementById("input-img");
   const previewImg = document.getElementById("preview-img");
   const imgBox = document.getElementById("img-box");
   const tallaInput = document.getElementById("talla-input");
   const tallaError = document.getElementById("talla-error");
-  const tallaSeleccionadaDisplay = document.getElementById("talla-seleccionada-display");
-  const tallaSeleccionadaText = document.getElementById("talla-seleccionada-text");
+  const tallaDisplay = document.getElementById("talla-seleccionada-display");
+  const tallaText = document.getElementById("talla-seleccionada-text");
   const cambiarTallaBtn = document.getElementById("cambiar-talla");
-  
-  let imagenSeleccionada = null;
-  let tallaSeleccionada = '';
-  let tallaTouched = false;
+  const imgError = imgBox.closest(".img-upload-contact")?.nextElementSibling;
 
-  // Configuración
-  const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-  const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-  const LIMITE_HORAS = 24;
-  const TALLAS_DISPONIBLES = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-
-  // Validaciones Regex
-  const regexNombre = /^[A-Za-zÁÉÍÓÚáéíóúÑñ\s]{2,50}$/;
+  const MAX_FILE_SIZE = 5 * 1024 * 1024;
+  const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+  const LIMITE_MS = 24 * 60 * 60 * 1000;
+  const regexNombre = /^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]{2,50}$/;
   const regexEmail = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
-  // Variables para controlar si el usuario ya interactuó con los campos
-  let nameTouched = false;
-  let emailTouched = false;
-  let messageTouched = false;
-  let imageTouched = false;
+  let imagen = null;
+  let talla = "";
+  const tocado = { name: false, email: false, message: false, image: false, talla: false };
 
-  // Inicializar sistema de tallas
-  function inicializarTallas() {
-    // Seleccionar todos los elementos de talla
-    const tallas = document.querySelectorAll('.talla');
-    
-    tallas.forEach(talla => {
-      talla.addEventListener('click', function() {
-        const nuevaTalla = this.getAttribute('data-talla');
-        
-        // Si ya está seleccionada, deseleccionar
-        if (tallaSeleccionada === nuevaTalla) {
-          deseleccionarTalla();
-          tallaTouched = true;
-          validateTalla();
-          return;
-        }
-        
-        // Deseleccionar todas las tallas
-        tallas.forEach(t => t.classList.remove('seleccionada'));
-        
-        // Seleccionar la nueva talla
-        this.classList.add('seleccionada');
-        tallaSeleccionada = nuevaTalla;
-        tallaInput.value = nuevaTalla;
-        
-        // Actualizar display
-        tallaSeleccionadaText.textContent = nuevaTalla;
-        tallaSeleccionadaDisplay.classList.add('visible');
-        
-        // Validar
-        tallaTouched = true;
-        validateTalla();
-      });
-    });
-    
-    // Botón para cambiar talla
-    if (cambiarTallaBtn) {
-      cambiarTallaBtn.addEventListener('click', function() {
-        deseleccionarTalla();
-        tallaTouched = true;
-        validateTalla();
-      });
-    }
+  const fechaSV = d => d.toLocaleString("es-SV", {
+    timeZone: "America/El_Salvador", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+  });
+  const toast = (icon, title) => Swal.fire({ toast: true, position: "top-end", icon, title, showConfirmButton: false, timer: 3000, timerProgressBar: true });
+
+  /* ---------- MENSAJES DE ERROR ---------- */
+  function setError(campo, el, errEl, msg) {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.classList.toggle("active", tocado[campo]);
+    el?.classList.add("error");
+    el?.classList.remove("valid");
   }
-  
-  // Deseleccionar talla
-  function deseleccionarTalla() {
-    const tallas = document.querySelectorAll('.talla');
-    tallas.forEach(t => t.classList.remove('seleccionada'));
-    tallaSeleccionada = '';
-    tallaInput.value = '';
-    tallaSeleccionadaDisplay.classList.remove('visible');
+  function setValid(el, errEl) {
+    if (errEl) { errEl.textContent = ""; errEl.classList.remove("active"); }
+    el?.classList.remove("error");
+    el?.classList.add("valid");
   }
 
-  // Validación de talla
-  function validateTalla() {
-    if (!tallaSeleccionada) {
-      setError(tallaError, "Por favor, selecciona una talla");
+  function validarNombre() {
+    const v = nameInput.value.trim();
+    if (!v) return setError("name", nameInput, nameInput.nextElementSibling, "El nombre es obligatorio"), false;
+    if (!regexNombre.test(v)) return setError("name", nameInput, nameInput.nextElementSibling, "Nombre no válido (2-50 letras)"), false;
+    return setValid(nameInput, nameInput.nextElementSibling), true;
+  }
+  function validarEmail() {
+    const v = emailInput.value.trim();
+    if (!v) return setError("email", emailInput, emailInput.nextElementSibling, "El correo es obligatorio"), false;
+    if (!regexEmail.test(v)) return setError("email", emailInput, emailInput.nextElementSibling, "Correo electrónico no válido"), false;
+    return setValid(emailInput, emailInput.nextElementSibling), true;
+  }
+  function validarMensaje() {
+    const v = messageInput.value.trim();
+    if (v.length < 10) return setError("message", messageInput, messageInput.nextElementSibling, "El mensaje debe tener al menos 10 caracteres"), false;
+    if (v.length > 1000) return setError("message", messageInput, messageInput.nextElementSibling, "El mensaje es demasiado largo (máx. 1000 caracteres)"), false;
+    return setValid(messageInput, messageInput.nextElementSibling), true;
+  }
+  function validarImagen() {
+    if (!imagen) return setError("image", null, imgError, "La imagen de referencia es obligatoria"), false;
+    return setValid(null, imgError), true;
+  }
+  function validarTalla() {
+    if (!talla) {
+      tallaError.textContent = "Por favor, selecciona una talla";
+      tallaError.classList.toggle("active", tocado.talla);
       return false;
     }
-    setValid(tallaError);
+    tallaError.textContent = "";
+    tallaError.classList.remove("active");
     return true;
   }
 
-  // Generar UUID único
-  function generarUUID() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-      const r = Math.random() * 16 | 0;
-      const v = c === 'x' ? r : (r & 0x3 | 0x8);
-      return v.toString(16);
-    });
+  /* ---------- TALLAS ---------- */
+  function seleccionarTalla(t) {
+    talla = t;
+    tallaInput.value = t;
+    document.querySelectorAll("#tallas .talla").forEach(x => x.classList.toggle("seleccionada", x.dataset.talla === t));
+    tallaText.textContent = t;
+    tallaDisplay.classList.toggle("visible", !!t);
+    tocado.talla = true;
+    validarTalla();
   }
-
-  // Obtener hora actual de El Salvador (UTC-6)
-  function obtenerHoraElSalvador() {
-    const ahora = new Date();
-    const offset = -6 * 60;
-    const horaLocal = new Date(ahora.getTime() + offset * 60000);
-    return horaLocal;
-  }
-
-  // Formatear fecha para mostrar al usuario
-  function formatearFechaHora(date) {
-    return date.toLocaleString('es-SV', {
-      timeZone: 'America/El_Salvador',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    });
-  }
-
-  // Verificar si el correo puede enviar otro pedido
-  async function verificarLimiteCorreo(email) {
-    try {
-      if (!window.supabase) {
-        throw new Error('Error de conexión. Recarga la página.');
-      }
-
-      const ahoraElSalvador = obtenerHoraElSalvador();
-      const limiteFecha = new Date(ahoraElSalvador);
-      limiteFecha.setHours(limiteFecha.getHours() - LIMITE_HORAS);
-
-      const { data, error } = await window.supabase
-        .from('pedidos_personalizados')
-        .select('created_at')
-        .eq('email', email.toLowerCase())
-        .gte('created_at', limiteFecha.toISOString())
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      if (error) throw error;
-
-      if (data && data.length > 0) {
-        const ultimoPedido = new Date(data[0].created_at);
-        const horasTranscurridas = Math.floor((ahoraElSalvador - ultimoPedido) / (1000 * 60 * 60));
-        const horasRestantes = LIMITE_HORAS - horasTranscurridas;
-
-        const siguientePedido = new Date(ultimoPedido);
-        siguientePedido.setHours(siguientePedido.getHours() + LIMITE_HORAS);
-
-        return {
-          puedeEnviar: false,
-          ultimoPedido: ultimoPedido,
-          siguientePedido: siguientePedido,
-          horasRestantes: horasRestantes,
-          mensaje: `Ya has enviado un pedido recientemente. Podrás enviar otro en ${horasRestantes} hora${horasRestantes !== 1 ? 's' : ''}.`
-        };
-      }
-
-      return {
-        puedeEnviar: true,
-        mensaje: 'Puede enviar el pedido.'
-      };
-
-    } catch (error) {
-      console.error('Error verificando límite:', error);
-      return {
-        puedeEnviar: true,
-        error: error.message
-      };
-    }
-  }
-
-  // Vista previa de imagen
-  inputImg.addEventListener("change", function() {
-    const file = inputImg.files[0];
-    imageTouched = true;
-    
-    if (!file) {
-      validateImage();
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      mostrarToast('error', 'La imagen debe ser menor a 5MB');
-      resetImagen();
-      validateImage();
-      return;
-    }
-
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      mostrarToast('error', 'Formato no válido. Use JPG, PNG o GIF');
-      resetImagen();
-      validateImage();
-      return;
-    }
-
-    imagenSeleccionada = file;
-    const objectURL = URL.createObjectURL(file);
-    previewImg.src = objectURL;
-    previewImg.style.display = 'block';
-    previewImg.hidden = false;
-    imgBox.classList.add("has-img");
-
-    previewImg.onload = function() {
-      URL.revokeObjectURL(objectURL);
-      previewImg.style.width = '100%';
-      previewImg.style.height = 'auto';
-      previewImg.style.maxHeight = '200px';
-      previewImg.style.objectFit = 'contain';
-      previewImg.style.borderRadius = '5px';
-    };
-    
-    validateImage();
+  document.getElementById("tallas")?.addEventListener("click", ev => {
+    const el = ev.target.closest(".talla");
+    if (el) seleccionarTalla(talla === el.dataset.talla ? "" : el.dataset.talla);
   });
+  cambiarTallaBtn?.addEventListener("click", () => seleccionarTalla(""));
 
-  // Resetear imagen
+  /* ---------- IMAGEN ---------- */
   function resetImagen() {
-    inputImg.value = '';
-    imagenSeleccionada = null;
-    previewImg.src = '';
-    previewImg.style.display = 'none';
+    inputImg.value = "";
+    imagen = null;
+    previewImg.removeAttribute("src");
     previewImg.hidden = true;
     imgBox.classList.remove("has-img");
   }
 
-  // Función para mostrar toast
-  function mostrarToast(icon, msg) {
+  inputImg.addEventListener("change", () => {
+    tocado.image = true;
+    const file = inputImg.files[0];
+    if (!file) { resetImagen(); return validarImagen(); }
+    if (file.size > MAX_FILE_SIZE) { toast("error", "La imagen debe ser menor a 5MB"); resetImagen(); return validarImagen(); }
+    if (!ALLOWED_TYPES.includes(file.type)) { toast("error", "Formato no válido. Usa JPG, PNG, WEBP o GIF"); resetImagen(); return validarImagen(); }
+
+    imagen = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewImg.hidden = false;
+    previewImg.style.cssText = "width:100%;height:auto;max-height:200px;object-fit:contain;border-radius:5px;display:block";
+    previewImg.onload = () => URL.revokeObjectURL(url);
+    imgBox.classList.add("has-img");
+    validarImagen();
+  });
+
+  /* ---------- VALIDACIÓN EN TIEMPO REAL ---------- */
+  [[nameInput, "name", validarNombre], [emailInput, "email", validarEmail], [messageInput, "message", validarMensaje]]
+    .forEach(([el, campo, fn]) => {
+      el.addEventListener("input", () => { tocado[campo] = true; fn(); });
+      el.addEventListener("blur", () => { tocado[campo] = true; fn(); });
+    });
+
+  function limpiarEstados() {
+    [nameInput, emailInput, messageInput].forEach(el => {
+      el.classList.remove("valid", "error");
+      const err = el.nextElementSibling;
+      if (err) { err.textContent = ""; err.classList.remove("active"); }
+    });
+    if (imgError) { imgError.textContent = ""; imgError.classList.remove("active"); }
+    tallaError.textContent = "";
+    tallaError.classList.remove("active");
+    Object.keys(tocado).forEach(k => { tocado[k] = false; });
+  }
+
+  function mostrarLimite(ultimo) {
+    const siguiente = new Date(ultimo.getTime() + LIMITE_MS);
+    const resta = Math.max(0, siguiente - Date.now());
+    const h = Math.floor(resta / 3600000);
+    const m = Math.floor((resta % 3600000) / 60000);
     Swal.fire({
-      toast: true,
-      position: "top-end",
-      icon,
-      title: msg,
-      showConfirmButton: false,
-      timer: 3000,
-      timerProgressBar: true
+      icon: "warning",
+      title: "Límite de pedidos alcanzado",
+      html: `
+        <div style="text-align:left;">
+          <p><strong>⚠️ Ya tienes un pedido reciente</strong></p>
+          <p>Para evitar spam, solo se permite 1 pedido por correo cada 24 horas.</p>
+          <hr>
+          <p><strong>Último pedido:</strong> ${fechaSV(ultimo)}</p>
+          <p><strong>Podrás enviar otro:</strong> ${fechaSV(siguiente)}</p>
+          <p><strong>Tiempo restante:</strong> ${h}h ${m}m</p>
+        </div>`,
+      confirmButtonText: "Entendido",
+      confirmButtonColor: "#3085d6",
+      width: 500
     });
   }
 
-  // Validaciones de formulario
-  function setError(element, msg) {
-    if (element.id === 'talla-error') {
-      // Manejo especial para el error de talla
-      element.textContent = msg;
-      element.classList.add("active");
-      return;
-    }
-    
-    const error = element.nextElementSibling;
-    if (error && error.classList.contains('error-msg')) {
-      error.textContent = msg;
-      element.classList.add("error");
-      element.classList.remove("valid");
-      
-      if (element === nameInput && nameTouched) error.classList.add("active");
-      if (element === emailInput && emailTouched) error.classList.add("active");
-      if (element === messageInput && messageTouched) error.classList.add("active");
-      if (element === inputImg && imageTouched) error.classList.add("active");
-    }
-  }
+  /* ---------- ENVIAR ---------- */
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (honeypot && honeypot.value) return; // bot
 
-  function setValid(element) {
-    if (element.id === 'talla-error') {
-      element.textContent = "";
-      element.classList.remove("active");
-      return;
-    }
-    
-    const error = element.nextElementSibling;
-    if (error && error.classList.contains('error-msg')) {
-      error.textContent = "";
-      error.classList.remove("active");
-      element.classList.remove("error");
-      element.classList.add("valid");
-    }
-  }
+    Object.keys(tocado).forEach(k => { tocado[k] = true; });
+    const ok = [validarNombre(), validarEmail(), validarMensaje(), validarImagen(), validarTalla()].every(Boolean);
+    if (!ok) return toast("warning", "Por favor, completa todos los campos correctamente");
 
-  // Validaciones individuales
-  function validateName() {
-    const val = nameInput.value.trim();
-    if (!val) {
-      setError(nameInput, "El nombre es obligatorio");
-      return false;
-    }
-    if (!regexNombre.test(val)) {
-      setError(nameInput, "Nombre no válido (2-50 letras)");
-      return false;
-    }
-    setValid(nameInput);
-    return true;
-  }
-
-  function validateEmail() {
-    const val = emailInput.value.trim();
-    if (!val) {
-      setError(emailInput, "El correo es obligatorio");
-      return false;
-    }
-    if (!regexEmail.test(val)) {
-      setError(emailInput, "Correo electrónico no válido");
-      return false;
-    }
-    setValid(emailInput);
-    return true;
-  }
-
-  function validateMessage() {
-    const val = messageInput.value.trim();
-    if (val.length < 10) {
-      setError(messageInput, "El mensaje debe tener al menos 10 caracteres");
-      return false;
-    }
-    if (val.length > 1000) {
-      setError(messageInput, "El mensaje es demasiado largo (máx. 1000 caracteres)");
-      return false;
-    }
-    setValid(messageInput);
-    return true;
-  }
-
-  function validateImage() {
-    if (!imagenSeleccionada) {
-      setError(inputImg, "La imagen de referencia es obligatoria");
-      return false;
-    }
-    setValid(inputImg);
-    return true;
-  }
-
-  // Validar todo el formulario (para submit)
-  function validateForm() {
-    nameTouched = true;
-    emailTouched = true;
-    messageTouched = true;
-    imageTouched = true;
-    tallaTouched = true;
-    
-    const nameOk = validateName();
-    const emailOk = validateEmail();
-    const messageOk = validateMessage();
-    const imageOk = validateImage();
-    const tallaOk = validateTalla();
-    
-    return nameOk && emailOk && messageOk && imageOk && tallaOk;
-  }
-
-  // Eventos de validación en tiempo real
-  nameInput.addEventListener("input", function() {
-    nameTouched = true;
-    validateName();
-  });
-  
-  emailInput.addEventListener("input", function() {
-    emailTouched = true;
-    validateEmail();
-  });
-  
-  messageInput.addEventListener("input", function() {
-    messageTouched = true;
-    validateMessage();
-  });
-  
-  inputImg.addEventListener("change", function() {
-    imageTouched = true;
-    if (imagenSeleccionada) {
-      setValid(inputImg);
-    } else {
-      validateImage();
-    }
-  });
-
-  nameInput.addEventListener("blur", function() {
-    nameTouched = true;
-    validateName();
-  });
-  
-  emailInput.addEventListener("blur", function() {
-    emailTouched = true;
-    validateEmail();
-  });
-  
-  messageInput.addEventListener("blur", function() {
-    messageTouched = true;
-    validateMessage();
-  });
-
-  // Subir imagen a Supabase Storage
-  async function subirImagenSupabase(file, pedidoUUID) {
-    try {
-      if (!window.supabase || !window.supabase.storage) {
-        throw new Error('Error de conexión. Recarga la página.');
-      }
-
-      const fileExtension = file.name.split('.').pop().toLowerCase();
-      const safeName = file.name.replace(/[^a-zA-Z0-9.]/g, '_');
-      const fileName = `${pedidoUUID}_${safeName}`;
-
-      const { data, error } = await window.supabase.storage
-        .from('pedidos-personalizados')
-        .upload(fileName, file, {
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (error) throw error;
-
-      const { data: signedData } = await window.supabase.storage
-        .from('pedidos-personalizados')
-        .createSignedUrl(fileName, 60 * 60 * 24 * 7);
-
-      return {
-        success: true,
-        url: signedData.signedUrl,
-        fileName: fileName
-      };
-
-    } catch (error) {
-      console.error('Error subiendo imagen:', error);
-      return {
-        success: false,
-        error: error.message
-      };
-    }
-  }
-
-  // Enviar datos del pedido a Supabase
-  async function enviarPedidoSupabase(pedidoData) {
-    try {
-      const { data, error } = await window.supabase
-        .from('pedidos_personalizados')
-        .insert([pedidoData])
-        .select();
-
-      if (error) throw error;
-      
-      return {
-        success: true,
-        data: data[0]
-      };
-    } catch (error) {
-      console.error('Error guardando pedido:', error);
-      return {
-        success: false,
-        error: error.message
-      };
-    }
-  }
-
-  // Manejar envío del formulario
-  form.addEventListener("submit", async function(e) {
-    e.preventDefault();
-    
-    if (!validateForm()) {
-      mostrarToast('warning', 'Por favor, completa todos los campos correctamente');
-      return;
-    }
+    const nombre = nameInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
+    const mensaje = messageInput.value.trim();
 
     btnEnviar.disabled = true;
     btnEnviar.textContent = "Verificando...";
 
     try {
-      const nombre = nameInput.value.trim();
-      const email = emailInput.value.trim().toLowerCase();
-      const mensaje = messageInput.value.trim();
-      const talla = tallaSeleccionada;
+      const db = await window.vrxDB;
 
-      // VERIFICAR LÍMITE DE 24 HORAS
-      btnEnviar.textContent = "Verificando límite...";
-      const verificacion = await verificarLimiteCorreo(email);
-      
-      if (!verificacion.puedeEnviar) {
-        const ahora = obtenerHoraElSalvador();
-        const siguiente = verificacion.siguientePedido;
-        const diferenciaMs = siguiente - ahora;
-        const horas = Math.floor(diferenciaMs / (1000 * 60 * 60));
-        const minutos = Math.floor((diferenciaMs % (1000 * 60 * 60)) / (1000 * 60));
-        
-        Swal.fire({
-          icon: 'warning',
-          title: 'Límite de pedidos alcanzado',
-          html: `
-            <div style="text-align: left;">
-              <p><strong>⚠️ Ya tienes un pedido reciente</strong></p>
-              <p>Para evitar spam, solo se permite 1 pedido por correo cada 24 horas.</p>
-              <hr>
-              <p><strong>Último pedido:</strong> ${formatearFechaHora(verificacion.ultimoPedido)}</p>
-              <p><strong>Podrás enviar otro:</strong> ${formatearFechaHora(siguiente)}</p>
-              <p><strong>Tiempo restante:</strong> ${horas}h ${minutos}m</p>
-              <hr>
-              <p style="font-size: 0.9em; color: #666;">
-                <i class="ph ph-info"></i> Esta restricción ayuda a mantener la calidad del servicio.
-              </p>
-            </div>
-          `,
-          confirmButtonText: 'Entendido',
-          confirmButtonColor: '#3085d6',
-          width: 500
-        });
-        
-        btnEnviar.disabled = false;
-        btnEnviar.textContent = "Enviar";
+      const ultimo = await db.ultimoPedidoPersonalizado(email);
+      if (ultimo && Date.now() - ultimo.getTime() < LIMITE_MS) {
+        mostrarLimite(ultimo);
         return;
       }
 
-      // Si pasa la verificación, continuar con el proceso
-      const pedidoUUID = generarUUID();
-
-      // 1. Subir imagen
-      let imagenUrl = null;
-      
       btnEnviar.textContent = "Subiendo imagen...";
-      const uploadResult = await subirImagenSupabase(imagenSeleccionada, pedidoUUID);
-      
-      if (!uploadResult.success) {
-        throw new Error(`Error al subir imagen: ${uploadResult.error}`);
-      }
-      
-      imagenUrl = uploadResult.url;
+      const imagenUrl = await db.subirImagenCloudinary(imagen, window.VRX_CONFIG.cloudinary.presetPersonalizados);
 
-      // 2. Guardar pedido en la base de datos
       btnEnviar.textContent = "Guardando pedido...";
-      
-      const pedidoData = {
-        uuid: pedidoUUID,
-        nombre: nombre,
-        email: email,
-        mensaje: mensaje,
-        talla: talla, // <-- NUEVO CAMPO
-        status: 'pendiente',
-        imagen_url: imagenUrl,
-        created_at: obtenerHoraElSalvador().toISOString()
-      };
-
-      const saveResult = await enviarPedidoSupabase(pedidoData);
-      
-      if (!saveResult.success) {
-        throw new Error(`Error al guardar pedido: ${saveResult.error}`);
+      let id;
+      try {
+        id = await db.crearPedidoPersonalizado({ nombre, email, mensaje, talla, imagen_url: imagenUrl });
+      } catch (err) {
+        // Las reglas rechazan el envío si ya hubo un pedido en las últimas 24 h
+        if (err?.code === "permission-denied") {
+          mostrarLimite(ultimo || new Date());
+          return;
+        }
+        throw err;
       }
 
-      // ÉXITO - Mostrar confirmación con hora local
-      const horaActual = obtenerHoraElSalvador();
-      
       Swal.fire({
-        icon: 'success',
-        title: '¡Pedido Enviado con Éxito!',
+        icon: "success",
+        title: "¡Pedido Enviado con Éxito!",
         html: `
-          <div style="text-align: left;">
+          <div style="text-align:left;">
             <p><strong>✓ Pedido registrado correctamente</strong></p>
-            <p><strong>ID del pedido:</strong> ${pedidoUUID.substring(0, 8)}...</p>
-            <p><strong>Nombre:</strong> ${nombre}</p>
-            <p><strong>Correo:</strong> ${email}</p>
-            <p><strong>Talla seleccionada:</strong> ${talla}</p>
-            <p><strong>Hora de envío:</strong> ${formatearFechaHora(horaActual)}</p>
+            <p><strong>ID del pedido:</strong> ${escapeHTML(id.substring(0, 8))}</p>
+            <p><strong>Nombre:</strong> ${escapeHTML(nombre)}</p>
+            <p><strong>Correo:</strong> ${escapeHTML(email)}</p>
+            <p><strong>Talla seleccionada:</strong> ${escapeHTML(talla)}</p>
+            <p><strong>Hora de envío:</strong> ${fechaSV(new Date())}</p>
             <p><strong>Estado:</strong> Pendiente de revisión</p>
             <hr>
-            <p style="font-size: 0.9em; color: #666;">
-              <i class="ph ph-info"></i> Nos pondremos en contacto contigo en las próximas 24-48 horas.
-            </p>
-            <p style="font-size: 0.8em; color: #888;">
-              <strong>Nota:</strong> Podrás enviar otro pedido después de 24 horas.
-            </p>
-            <p style="font-size: 0.8em; color: #888;">
-              ID de referencia: <code>${pedidoUUID}</code>
-            </p>
-          </div>
-        `,
-        confirmButtonText: 'Entendido',
-        confirmButtonColor: '#3085d6',
+            <p style="font-size:.9em;color:#666;">Nos pondremos en contacto contigo en las próximas 24-48 horas.</p>
+            <p style="font-size:.8em;color:#888;"><strong>Nota:</strong> Podrás enviar otro pedido después de 24 horas.</p>
+          </div>`,
+        confirmButtonText: "Entendido",
+        confirmButtonColor: "#3085d6",
         width: 500
       });
 
-      // Resetear formulario y estados
       form.reset();
       resetImagen();
-      deseleccionarTalla();
-      
-      [nameInput, emailInput, messageInput, inputImg].forEach(input => {
-        input.classList.remove("valid", "error");
-        const error = input.nextElementSibling;
-        if (error) {
-          error.textContent = "";
-          error.classList.remove("active");
-        }
-      });
-      
-      // Limpiar error de talla
-      tallaError.textContent = "";
-      tallaError.classList.remove("active");
-      
-      // Resetear estados de "touched"
-      nameTouched = false;
-      emailTouched = false;
-      messageTouched = false;
-      imageTouched = false;
-      tallaTouched = false;
+      seleccionarTalla("");
+      limpiarEstados();
 
-    } catch (error) {
-      console.error('Error completo:', error);
-      
+    } catch (err) {
+      console.error("Error enviando pedido personalizado:", err);
       Swal.fire({
-        icon: 'error',
-        title: 'Error al Enviar',
-        html: `
-          <p>${error.message || 'Hubo un problema al procesar tu pedido.'}</p>
-          <p style="font-size: 0.9em; color: #666;">
-            Por favor, intenta de nuevo o contacta con soporte.
-          </p>
-        `,
-        confirmButtonText: 'Reintentar'
+        icon: "error",
+        title: "Error al Enviar",
+        html: `<p>${escapeHTML(err.message || "Hubo un problema al procesar tu pedido.")}</p>
+               <p style="font-size:.9em;color:#666;">Por favor, intenta de nuevo o escríbenos por WhatsApp.</p>`,
+        confirmButtonText: "Reintentar"
       });
     } finally {
-      // Restaurar botón
       btnEnviar.disabled = false;
       btnEnviar.textContent = "Enviar";
     }
   });
 
-  // Inicializar sistema de tallas
-  inicializarTallas();
-
-  // Inicializar campos sin errores visibles
-  [nameInput, emailInput, messageInput, inputImg].forEach(input => {
-    input.classList.remove("valid", "error");
-    const error = input.nextElementSibling;
-    if (error) {
-      error.textContent = "";
-      error.classList.remove("active");
-    }
-  });
-  
-  // Inicializar error de talla
-  tallaError.textContent = "";
-  tallaError.classList.remove("active");
+  limpiarEstados();
 });
